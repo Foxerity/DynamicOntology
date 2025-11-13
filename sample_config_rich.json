@@ -1,0 +1,60 @@
+{
+  "semantic": {
+    "nodes": [
+      {"id": "n1", "labels": ["Person"], "attributes": {"name": "Alice", "score": 0.8}},
+      {"id": "n2", "labels": ["Person"], "attributes": {"name": "Bob", "score": 0.6}},
+      {"id": "n3", "labels": ["Person"], "attributes": {"name": "Carol", "score": 0.4}},
+      {"id": "c1", "labels": ["Company"], "attributes": {"name": "ACME"}},
+      {"id": "c2", "labels": ["Company"], "attributes": {"name": "Globex"}},
+      {"id": "t1", "labels": ["Transaction"], "attributes": {"amount": 9000}},
+      {"id": "t2", "labels": ["Transaction"], "attributes": {"amount": 2000}},
+      {"id": "d1", "labels": ["Device"], "attributes": {"device_id": "DEV-001"}}
+    ],
+    "relations": [
+      {"source": "n1", "target": "n2", "type": "KNOWS", "weight": 0.9, "directed": true},
+      {"source": "n2", "target": "n3", "type": "KNOWS", "weight": 0.7, "directed": true},
+      {"source": "n1", "target": "c1", "type": "WORKS_AT", "weight": 1.0, "directed": true},
+      {"source": "n2", "target": "c1", "type": "WORKS_AT", "weight": 1.0, "directed": true},
+      {"source": "n3", "target": "c2", "type": "WORKS_AT", "weight": 1.0, "directed": true},
+      {"source": "t1", "target": "n1", "type": "INVOLVES", "weight": 1.0, "directed": true},
+      {"source": "t1", "target": "c1", "type": "INVOLVES", "weight": 1.0, "directed": true},
+      {"source": "t2", "target": "n3", "type": "INVOLVES", "weight": 1.0, "directed": true},
+      {"source": "n1", "target": "d1", "type": "USES", "weight": 0.5, "directed": true},
+      {"source": "c1", "target": "d1", "type": "OWNS", "weight": 0.8, "directed": true}
+    ]
+  },
+  "schedule": {
+    "actions": [
+      {"name": "ComputeRisk", "module": "extensions/actions/compute_risk.py", "class": "ComputeRisk", "args": {"threshold": 0.6}},
+      {"name": "AlertAction", "module": "extensions/actions/alert.py", "class": "AlertAction", "args": {"channel": "log"}},
+      {"name": "ComputeDegree", "module": "extensions/actions/compute_degree.py", "class": "ComputeDegree", "args": {"min_degree": 2}},
+      {"name": "DetectTransactionAnomaly", "module": "extensions/actions/detect_transaction_anomaly.py", "class": "DetectTransactionAnomaly", "args": {"max_amount": 10000, "threshold": 0.7}},
+      {"name": "EnrichCompanyRisk", "module": "extensions/actions/enrich_company_risk.py", "class": "EnrichCompanyRisk", "args": {"method": "avg"}},
+      {"name": "TagHighRisk", "module": "extensions/actions/tag_high_risk.py", "class": "TagHighRisk", "args": {"label": "HighRisk"}}
+    ],
+    "rules": [
+      {"name": "HighRiskRule", "module": "extensions/rules/high_risk_rule.py", "class": "HighRiskRule", "args": {"min_risk": 0.7}},
+      {"name": "HighDegreeRule", "module": "extensions/rules/high_degree_rule.py", "class": "HighDegreeRule", "args": {"min_degree": 2}},
+      {"name": "TransactionAnomalyRule", "module": "extensions/rules/transaction_anomaly_rule.py", "class": "TransactionAnomalyRule", "args": {"min_score": 0.7}},
+      {"name": "CompanyRiskRule", "module": "extensions/rules/company_risk_rule.py", "class": "CompanyRiskRule", "args": {"min_risk": 0.6}}
+    ],
+    "plan": {
+      "type": "sequential",
+      "steps": [
+        {"type": "parallel", "tasks": [
+          {"action": "ComputeDegree", "with": {"node_id": "n1"}},
+          {"action": "ComputeDegree", "with": {"node_id": "n2"}},
+          {"action": "ComputeDegree", "with": {"node_id": "n3"}}
+        ]},
+        {"action": "ComputeRisk", "with": {"node_id": "n1"}},
+        {"action": "ComputeRisk", "with": {"node_id": "n2"}},
+        {"type": "conditional", "condition_rule": "HighDegreeRule", "with": {"node_id": "n1"}, "then": [{"action": "AlertAction", "with": {"node_id": "n1"}}], "else": []},
+        {"action": "DetectTransactionAnomaly", "with": {"transaction_id": "t1"}},
+        {"type": "conditional", "condition_rule": "TransactionAnomalyRule", "with": {"transaction_id": "t1"}, "then": [{"action": "AlertAction", "with": {"node_id": "t1"}}], "else": []},
+        {"action": "EnrichCompanyRisk", "with": {"company_id": "c1"}},
+        {"type": "conditional", "condition_rule": "CompanyRiskRule", "with": {"company_id": "c1"}, "then": [{"action": "TagHighRisk", "with": {"node_id": "c1", "reason": "Company risk high"}}], "else": []}
+      ]
+    }
+  },
+  "simulation": {"snapshot_interval_ms": 200}
+}

@@ -1,0 +1,45 @@
+{
+  "semantic": {
+    "nodes": [
+      {"id": "n1", "labels": ["Person"], "attributes": {"name": "Alice", "score": 0.8}},
+      {"id": "n2", "labels": ["Person"], "attributes": {"name": "Bob", "score": 0.3}}
+    ],
+    "relations": [
+      {"source": "n1", "target": "n2", "type": "KNOWS", "weight": 0.8, "directed": true}
+    ]
+  },
+  "schedule": {
+    "actions": [
+      {
+        "name": "ComputeRisk",
+        "module": "extensions/actions/compute_risk.py",
+        "class": "ComputeRisk",
+        "input_schema": {"node_id": "str"},
+        "output_schema": {"risk": "float"},
+        "args": {"threshold": 0.5}
+      },
+      {
+        "name": "AlertAction",
+        "module": "extensions/actions/alert.py",
+        "class": "AlertAction",
+        "args": {"channel": "log"}
+      }
+    ],
+    "rules": [
+      {
+        "name": "HighRiskRule",
+        "module": "extensions/rules/high_risk_rule.py",
+        "class": "HighRiskRule",
+        "args": {"min_risk": 0.7}
+      }
+    ],
+    "plan": {
+      "type": "sequential",
+      "steps": [
+        {"action": "ComputeRisk", "with": {"node_id": "n1"}},
+        {"type": "conditional", "condition_rule": "HighRiskRule", "then": [{"action": "AlertAction", "with": {"node_id": "n1"}}], "else": []}
+      ]
+    }
+  },
+  "simulation": {"snapshot_interval_ms": 200}
+}
